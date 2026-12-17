@@ -30,6 +30,7 @@ if n_replicates is not None and n_replicates > 1:
 else:
     data_seeds = None
 
+# please store these variables in a dict
 if torch.cuda.is_available():
     print(f"GPU is available. Using device: {torch.cuda.get_device_name(0)}")
     device = torch.device("cuda")

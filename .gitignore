@@ -1,0 +1,27 @@
+# Python caches and build products
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+
+# R session files
+.Rhistory
+.RData
+.Rproj.user/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+
+# Downloaded and generated datasets (recreate with argo_data.py, ghrsst_data.py, large_sim_data.py)
+data/
+
+# Raw run logs from main.py / sim.sh / dispath.sh (results are consolidated in results.txt)
+*.out

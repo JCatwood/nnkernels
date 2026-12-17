@@ -2,17 +2,42 @@
 This repository provides code to reproduce the results in the paper [Permutation-preserving Functions and Neural Vecchia Covariance Kernels](URL).
 
 # Directory
-- `pkg`: the developed python package implementing the proposed Neural Vecchia (**NeuVec**) method as well as the classic Vecchia approximation of GPs.
-- `argo_data.py`: download and pre-process the Argo dataset
-- `ghrsst_data.py`: download and pre-process the Argo dataset
-- `kernel_config.py`: configurations for kernels used for data simulation in the simulation study
-- `models.py`: initialization of NeuVec and four benchmark methods:
-  VGP, VGP-SM, VGP-Wilson2015Deep, and SPGP.
-- `parse_args.py`: script for parsing command line arguments used in `main.py`
-- `true_kernel_rslt.py`: script for computing the MSE and NLL using the true kernel in the simulation study
-- `main.py`: the main script for simulation and real-data study
+
+## Package
+- `pkg`: the developed python package (`DeepKernelNNGP`) implementing the proposed Neural Vecchia (**NeuVec**) method as well as the classic Vecchia approximation of GPs and the other benchmark methods. In the package, `DeepKernelNNGP` is the name of the NeuVec model.
+
+## Python scripts: running the experiments
+- `main.py`: the main script for the simulation study and the real-data studies. Given a method, the input dimension `d`, the conditioning-set size `m` and a scenario (`simulation` with a kernel name, or `data` with a dataset name and a number of replicates), it builds the model, trains it with the Vecchia likelihood, evaluates it on held-out data (NLL, CRPS, MSE, and 95% predictive-interval coverage, each with a standard error), and prints one JSON record enclosed between `>>>` and `<<<` lines.
+- `parse_args.py`: parses the command-line arguments of `main.py` (`method d m train_type wildcard_arg n_replicates --seed`) and sets the dataset-specific options (e.g., group-aware neighbor search for Argo).
+- `models.py`: initialization of NeuVec (`DeepKernelNNGP`), its coefficient-network ablation (`DeepKernelNNGP_BL_Coef`, labeled NeuVec-AB in the tables), and the benchmark methods VGP (MT15), VGP-SM, VGP-Wilson2015Deep (DTSM), and SPGP, including the network sizes used for each dataset.
+- `kernel_config.py`: configurations (kernel class and initial parameters) of the four kernels used for data simulation: `MyMaternKernel`, `MyNSKernel_Lengthscale`, `PeriodicKernel`, and `TransformedMaternKernel`.
+- `dataloader.py`: Vecchia-style data loaders. `Vecc_Dataloader_GP_sim` simulates GP realizations on the fly from a kernel (used in the simulation study), and `Vecc_Dataloader_Dataset` reads the train/test replicates stored under `data/<data_name>/seed_<k>/` and builds nearest-neighbor conditioning sets (optionally restricted to different groups, as for Argo).
+- `true_kernel_rslt.py`: computes the MSE and NLL obtained with the true (data-generating) kernel in the simulation study; these are the "True" reference results.
+
+## Python scripts: data preparation
+- `argo_data.py`: download (via `argopy`) and pre-process the Argo temperature profiles over the Gulf Stream region for February 2010--2026 into `data/Argo_raw` and `data/Argo/seed_<k>` (80/20 train/test split and normalization).
+- `ghrsst_data.py`: download and pre-process the GHRSST dataset (NOAA OISST v2.1 sea surface temperature on December 1 of each year, 2006--2025) into `data/GHRSST_raw` and `data/GHRSST/seed_<k>`.
+- `large_sim_data.py`: generate the large simulated GP datasets (`data/SimLarge_<KernelName>/seed_<k>`): for each of the four simulation kernels, 10 independent realizations with 5,000 Latin-hypercube locations in $[0,1]^d$ (4,000 training and 1,000 test), using the parameters in `kernel_config.py` with lengthscales reduced by a factor of three. These datasets are run through `main.py` in `data` mode, as for Argo.
+- `visualize_SST.py`: plot heatmaps of four randomly selected December days from the downloaded OISST files (`--seed`, `--year` options).
+
+## Python scripts: post-processing of results
+- `results_to_tables.py`: convert the JSON records in `results.txt` (delimited by `>>>` and `<<<`) into LaTeX tables (Markdown optional via `--format`) of MSE, CRPS, NLL, and coverage, reported as mean ± standard error with the best method per scenario in bold.
+- `cross_seed_sensitivity.py`: aggregate the JSON records from runs with different random seeds (`seed_sensitivity.txt`) into Markdown tables of across-run mean and dispersion for each kernel and method (output: `seed_sensitivity.md`).
+- `timing_to_table.py`: build the MT15 training-time table (by method and `m`) from the prefixed timing log `timing.txt`.
+
+## R script
+- `process_sim_rslt.R`: the script for producing the illustrations in the paper (e.g., `plots/MSE_vs_m_by_kernel.pdf` and `plots/NLL_vs_m_by_kernel.pdf`) and result tables using data from `results.txt`.
+
+## Shell scripts
+- `sim.sh`: run the simulation study, i.e., all methods over the four simulation scenarios for several values of `m` (`main.py ... simulation ...`).
+- `dispath.sh`: run all methods (including NeuVec-AB) on the four `SimLarge_*` datasets with `d=3`, `m=30`, and 10 replicates (`main.py ... data ...`).
+
+## Data and result files
+- `data/`: raw and processed datasets (`Argo_raw`, `Argo`, `GHRSST_raw`, `GHRSST`, `SimLarge_*`), created by the data preparation scripts above.
 - `results.txt`: the consolidated results from running `main.py` with different arguments
-- `process_sim_rslt.R`: the script for producing the illustrations in the paper using data from `results.txt`
+- `timing.txt`: the consolidated training-time logs used by `timing_to_table.py`
+- `seed_sensitivity.txt` and `seed_sensitivity.md`: raw records and the summary tables of the seed-sensitivity experiment
+- `plots/`: figures generated by `process_sim_rslt.R`
 
 # To Reproduce
 Here we don't specify the python/R versions but using the latest stable versions are recommended. These are the commands I used in my Mac Terminal.
@@ -21,7 +46,7 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -e pkg
 ```
-Also need to install other dependent modules with
+Also need to install other dependent modules (a few scripts additionally use `scikit-learn`, `scipy`, `requests`, `netCDF4`, and `matplotlib`) with
 ```
 pip install pandas argopy xarray
 ```
@@ -129,6 +154,18 @@ chmod +x data_sst.sh
 ./data_sst.sh
 ```
 
+## Large simulated datasets
+First, generate the datasets by
+```
+python3 large_sim_data.py
+```
+(use, e.g., `--kernels MyMaternKernel --n-replicates 1 --n-total 500` for a quick smoke test). Then run
+```
+chmod +x dispath.sh
+./dispath.sh
+```
+which runs `main.py` on `SimLarge_<kernel>` for all methods with `d=3`, `m=30`, and 10 replicates.
+
 ## Reproduce illustrations
 Extract all lines between `>>>` and `<<<` in the `.out` output files into the `results.txt` file. Then run 
 ```
@@ -136,4 +173,10 @@ Rscript process_sim_rslt.R
 ```
 PS: you may need to install the required R packages from CRAN.
 
-
+## Summary tables
+The following scripts turn the raw outputs into tables (use `--help` for the options):
+```
+python3 results_to_tables.py results.txt
+python3 cross_seed_sensitivity.py seed_sensitivity.txt -o seed_sensitivity.md
+python3 timing_to_table.py timing.txt
+```
