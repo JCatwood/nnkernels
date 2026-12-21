@@ -1,7 +1,7 @@
 import torch
 from .input_transform import input_transform
 
-class DeepKernelNNGP(torch.nn.Module):
+class NeuVec(torch.nn.Module):
     """
     The Vecchia approximation of a GP
     """

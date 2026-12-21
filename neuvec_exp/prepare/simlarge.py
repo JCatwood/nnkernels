@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Generate large simulated GP datasets for the nnkernels data pipeline.
+"""Generate the large simulated GP datasets (data/SimLarge_<KernelName>).
 
 For each of the four covariance kernels used in the current simulation study,
 this script generates 10 independent zero-mean GP realizations. Each
@@ -19,18 +18,15 @@ data/SimLarge_<KernelName>/
     seed_9/
         ...
 
-The saved datasets can be used with Vecc_Dataloader_Dataset in exactly the same
-way as Argo, except that nearest neighbors are unrestricted by groups.
-
-The covariance parameters follow kernel_config.py, with lengthscale parameters
+The covariance parameters follow neuvec_exp.config.sim_kernel_config, with lengthscale parameters
 reduced by a factor of three.
 
 Example
 -------
-python3 large_sim_data.py
+python -m neuvec_exp.prepare.simlarge
 
 Generate only one kernel for a smoke test:
-python3 large_sim_data.py --kernels MyMaternKernel --n-replicates 1 --n-total 500
+python -m neuvec_exp.prepare.simlarge --kernels MyMaternKernel --n-replicates 1 --n-total 500
 
 Dependencies
 ------------
@@ -51,16 +47,11 @@ import pandas as pd
 import torch
 from scipy.stats import qmc
 
-import DeepKernelNNGP
-from kernel_config import sim_kernel_config
+from ..config import SIM_KERNEL_NAMES, sim_kernel_config
+from ..paths import DATA_DIR
 
 
-KERNEL_NAMES = (
-    "MyMaternKernel",
-    "MyNSKernel_Lengthscale",
-    "PeriodicKernel",
-    "TransformedMaternKernel",
-)
+KERNEL_NAMES = SIM_KERNEL_NAMES
 
 
 def parse_args() -> argparse.Namespace:
@@ -72,7 +63,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--n-total", type=int, default=5000)
     parser.add_argument("--n-train", type=int, default=4000)
     parser.add_argument("--seed", type=int, default=123)
-    parser.add_argument("--output-root", type=Path, default=Path("data"))
+    parser.add_argument("--output-root", type=Path, default=DATA_DIR)
     parser.add_argument(
         "--kernels",
         nargs="+",
@@ -120,7 +111,7 @@ def parse_args() -> argparse.Namespace:
 def downscaled_kernel_config(d: int) -> dict[str, dict[str, Any]]:
     """Return current simulation kernels with lengthscales divided by three.
 
-    The mapping follows the argument conventions in kernel_config.py:
+    The mapping follows the argument conventions in neuvec_exp.config.sim_kernel_config:
 
     * MyMaternKernel:
         ARD lengthscales 0.3 -> 0.1.

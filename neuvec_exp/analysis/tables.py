@@ -1,9 +1,11 @@
-#!/usr/bin/env python3
-"""Convert delimited JSON experiment results into performance tables.
+"""Convert result records into MSE / CRPS / NLL / coverage tables.
 
-Each JSON object in the input file must be enclosed by lines/markers
-``>>>`` and ``<<<``.  The script creates one table with four vertically
-stacked metric sections.  Within each section, rows are scenarios and columns
+    python -m neuvec_exp.analysis.tables results/results.txt
+    python -m neuvec_exp.analysis.tables results/runs --format markdown --m 30
+
+Inputs may be run folders, JSON-Lines files or logs with ``>>>``/``<<<``
+blocks (see :mod:`neuvec_exp.io`).  The script creates one table with four
+vertically stacked metric sections.  Within each section, rows are scenarios and columns
 are methods.  Cells are formatted as ``mean ± standard error``, and the best
 mean in every scenario is bolded.
 """
@@ -11,11 +13,13 @@ mean in every scenario is bolded.
 from __future__ import annotations
 
 import argparse
-import json
 import math
-import re
+import sys
 from pathlib import Path
 from typing import Any, Iterable
+
+from .. import io
+from ..labels import METHOD_LABELS, SCENARIO_LABELS
 
 
 METRICS = ("MSE", "CRPS", "NLL", "Coverage95")
@@ -26,48 +30,9 @@ METRIC_TITLES = {
     "Coverage95": "95 percent predictive interval coverage ratio",
 }
 
-METHOD_LABELS = {
-    "VGP": "MT15",
-    "VGP_SM": "SM",
-    "DeepKernelNNGP": "NeuVec",
-    "DeepKernelNNGP_BL_Coef": "NeuVec-AB",
-    "VGP_Wilson2015Deep": "DTSM",
-}
-
 METHOD_ORDER = ("MT15", "SM", "NeuVec", "NeuVec-AB", "SPGP", "DTSM")
 
-SCENARIO_LABELS = {
-    "MyMaternKernel": "MT15",
-    "MyNSKernel_Lengthscale": "RangeNS",
-    "PeriodicKernel": "Periodic",
-    "TransformedMaternKernel": "DTMT15",
-    "Argo": "Argo",
-}
-
 SCENARIO_ORDER = ("MT15", "RangeNS", "Periodic", "DTMT15", "Argo")
-
-
-def parse_blocks(path: Path) -> list[dict[str, Any]]:
-    """Read all JSON objects enclosed by >>> and <<<."""
-    text = path.read_text(encoding="utf-8")
-    blocks = re.findall(r">>>\s*(.*?)\s*<<<", text, flags=re.DOTALL)
-    if not blocks:
-        raise ValueError(f"No >>> ... <<< blocks were found in {path}.")
-
-    records: list[dict[str, Any]] = []
-    for block_number, block in enumerate(blocks, start=1):
-        try:
-            record = json.loads(block)
-        except json.JSONDecodeError as exc:
-            raise ValueError(
-                f"Invalid JSON in delimited block {block_number}: {exc}"
-            ) from exc
-        if not isinstance(record, dict):
-            raise ValueError(
-                f"Delimited block {block_number} is not a JSON object."
-            )
-        records.append(record)
-    return records
 
 
 def scenario_name(record: dict[str, Any]) -> str:
@@ -93,6 +58,13 @@ def method_name(record: dict[str, Any]) -> str:
     return METHOD_LABELS.get(raw_name, raw_name)
 
 
+def is_complete(record: dict[str, Any]) -> bool:
+    """True if the record has every metric and its standard error."""
+    return "model" in record and all(
+        metric in record and f"{metric}_SE" in record for metric in METRICS
+    )
+
+
 def unique_in_order(values: Iterable[str]) -> list[str]:
     """Return unique strings while preserving their first-occurrence order."""
     return list(dict.fromkeys(values))
@@ -102,9 +74,16 @@ def validate_and_index(
     records: list[dict[str, Any]], m: int
 ) -> tuple[list[str], list[str], dict[tuple[str, str], dict[str, Any]]]:
     """Filter at m, validate required fields, and index by scenario/method."""
-    selected = [record for record in records if record.get("m") == m]
+    at_m = [record for record in records if record.get("m") == m]
+    selected = [record for record in at_m if is_complete(record)]
+    if len(selected) < len(at_m):
+        print(
+            f"warning: skipped {len(at_m) - len(selected)} record(s) at m = {m} "
+            "without all metrics and standard errors",
+            file=sys.stderr,
+        )
     if not selected:
-        raise ValueError(f"No records were found for m = {m}.")
+        raise ValueError(f"No complete records were found for m = {m}.")
 
     for record in selected:
         if "model" not in record:
@@ -338,10 +317,13 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Create MSE, CRPS, NLL, and 95 percent coverage tables from "
-            ">>> JSON <<< result blocks."
+            "result records."
         )
     )
-    parser.add_argument("input", type=Path, help="Path to results.txt.")
+    parser.add_argument(
+        "inputs", nargs="+", type=Path,
+        help="Result files or run folders (e.g. results/results.txt, results/runs).",
+    )
     parser.add_argument(
         "-o",
         "--output",
@@ -374,7 +356,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    records = parse_blocks(args.input)
+    records = io.read_records(*args.inputs)
     output = build_tables(records, args.m, args.format, args.digits)
     if args.output is None:
         print(output, end="")

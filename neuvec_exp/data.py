@@ -1,10 +1,39 @@
+"""Vecchia-style data loaders.
+
+Every loader returns batches ``(X, y, target)`` with
+
+    X      : [B, m+1, d]  locations; the last entry is the prediction point,
+    y      : [B, m+1, 1]  responses with the last entry masked to zero,
+    target : [B, 1, 1]    the masked response.
+
+* :class:`SimulationLoader` draws fresh GP realizations at random locations.
+* :class:`DatasetLoader` reads ``<data_dir>/<name>[/seed_<k>]/{train,test}/{x,y}.csv``
+  and forms conditioning sets from nearest training neighbours.
+"""
+
+from pathlib import Path
+
 import torch
 import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 from typing import Optional, Sequence, Tuple, Union
 
+from .paths import DATA_DIR
 
 Tensor = torch.Tensor
+
+
+def count_replicates(data_name: str, data_dir: Path = DATA_DIR) -> int:
+    """Number of consecutive ``seed_<k>`` replicate folders (0 = single dataset)."""
+    root = Path(data_dir) / data_name
+    if not root.is_dir():
+        raise FileNotFoundError(
+            f"Dataset folder {root} not found; create it with neuvec_exp.prepare.*"
+        )
+    k = 0
+    while (root / f"seed_{k}").is_dir():
+        k += 1
+    return k
 
 
 class BaseVecchiaDataloader:
@@ -29,7 +58,7 @@ class BaseVecchiaDataloader:
 
 
 def _read_data(
-    name: str,
+    folder: Path,
     sep: str = ",",
     split: str = "train",
     floattype: torch.dtype = torch.float32,
@@ -37,13 +66,13 @@ def _read_data(
     """
     Read feature and target tensors from:
 
-        ./data/{name}/{split}/x.csv
-        ./data/{name}/{split}/y.csv
+        {folder}/{split}/x.csv
+        {folder}/{split}/y.csv
 
     Parameters
     ----------
-    name : str
-        Dataset directory name.
+    folder : Path
+        Dataset (or replicate) directory.
     sep : str, default=","
         CSV separator.
     split : str, default="train"
@@ -58,8 +87,8 @@ def _read_data(
     y : torch.Tensor
         Target matrix of shape [n, p].
     """
-    file_path_X = f"./data/{name}/{split}/x.csv"
-    file_path_y = f"./data/{name}/{split}/y.csv"
+    file_path_X = Path(folder) / split / "x.csv"
+    file_path_y = Path(folder) / split / "y.csv"
 
     X = torch.tensor(pd.read_csv(file_path_X, sep=sep, header=None).values, dtype=floattype)
     y = torch.tensor(pd.read_csv(file_path_y, sep=sep, header=None).values, dtype=floattype)
@@ -200,7 +229,7 @@ def _build_knn_indices_diff_group(
 
     return NN_reordered[:, :n_neighbors]
 
-class Vecc_Dataloader_GP_sim(torch.nn.Module, BaseVecchiaDataloader):
+class SimulationLoader(torch.nn.Module, BaseVecchiaDataloader):
     """
     Synthetic Vecchia dataloader for Gaussian-process simulation experiments.
 
@@ -304,7 +333,7 @@ class Vecc_Dataloader_GP_sim(torch.nn.Module, BaseVecchiaDataloader):
         return self.get_minibatch(*args, **kwargs)
 
 
-class Vecc_Dataloader_Dataset(BaseVecchiaDataloader):
+class DatasetLoader(BaseVecchiaDataloader):
     """
     Vecchia dataloader backed by train/test datasets stored on disk.
 
@@ -314,9 +343,10 @@ class Vecc_Dataloader_Dataset(BaseVecchiaDataloader):
     Parameters
     ----------
     data_name : str
-        Dataset name under `./data/`.
+        Dataset name under `data_dir`.
     seeds : sequence, optional
-        Replicate identifiers.
+        Replicate identifiers (folders `seed_{seed}`); None reads a single
+        dataset stored directly in `data_dir/data_name`.
     floattype : torch.dtype, default=torch.float32
         Data dtype.
     enforce_cross_group_nn : bool, default=False
@@ -333,6 +363,9 @@ class Vecc_Dataloader_Dataset(BaseVecchiaDataloader):
     
     lengthscale_init : sequence, optional
         Lengthscale used for finding NN
+
+    data_dir : Path, default=neuvec_exp.paths.DATA_DIR
+        Root folder of the datasets.
     """
 
     def __init__(
@@ -344,9 +377,9 @@ class Vecc_Dataloader_Dataset(BaseVecchiaDataloader):
         max_nobs_per_group: Optional[int] = None,
         lengthscale_init: Optional[Sequence[float]] = None,
         floattype: torch.dtype = torch.float32,
-        *args,
-        **kwargs,
+        data_dir: Path = DATA_DIR,
     ) -> None:
+        root = Path(data_dir) / data_name
         self.multi_replicates = seeds is not None
 
         if self.multi_replicates:
@@ -361,7 +394,7 @@ class Vecc_Dataloader_Dataset(BaseVecchiaDataloader):
             self.offset_test = [0]
 
             for seed in seeds:
-                data_name_seed = f"{data_name}/seed_{seed}"
+                data_name_seed = root / f"seed_{seed}"
 
                 X_seed, y_seed = _read_data(data_name_seed, split="train", floattype=floattype)
                 X_train_list.append(X_seed)
@@ -380,8 +413,8 @@ class Vecc_Dataloader_Dataset(BaseVecchiaDataloader):
             self.X_test = torch.cat(X_test_list, dim=0)
             self.y_test = torch.cat(y_test_list, dim=0)
         else:
-            self.X_train, self.y_train = _read_data(data_name, split="train", floattype=floattype)
-            self.X_test, self.y_test = _read_data(data_name, split="test", floattype=floattype)
+            self.X_train, self.y_train = _read_data(root, split="train", floattype=floattype)
+            self.X_test, self.y_test = _read_data(root, split="test", floattype=floattype)
 
             self.n_train = [self.X_train.size(0)]
             self.n_test = [self.X_test.size(0)]

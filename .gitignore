@@ -20,8 +20,11 @@ venv/
 .idea/
 .DS_Store
 
-# Downloaded and generated datasets (recreate with argo_data.py, ghrsst_data.py, large_sim_data.py)
+# Downloaded and generated datasets (recreate with python -m neuvec_exp.prepare.*)
 data/
 
-# Raw run logs from main.py / sim.sh / dispath.sh (results are consolidated in results.txt)
+# Raw run logs (results are saved as JSON in results/runs/)
 *.out
+
+# Per-run logs written by the sweep scripts
+results/logs/

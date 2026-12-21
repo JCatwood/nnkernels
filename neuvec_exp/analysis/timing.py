@@ -1,5 +1,12 @@
-#!/usr/bin/env python3
-"""Create an MT15 training-time table from a prefixed timing log."""
+"""Create the MT15 training-time table (by method and m).
+
+    python -m neuvec_exp.analysis.timing results/timing.txt       # legacy logs
+    python -m neuvec_exp.analysis.timing results/runs             # run records
+
+The input is either a training log in which each run is introduced by a
+``Running: method=..., kernel=..., m=...`` line (as printed by the sweep
+scripts), or a folder / file of run records with a ``run.train_log``.
+"""
 
 from __future__ import annotations
 
@@ -8,17 +15,12 @@ import re
 import sys
 from pathlib import Path
 
+from .. import io
+from ..labels import METHOD_LABELS
 
-METHOD_NAMES = {
-    "VGP": "MT15",
-    "VGP_SM": "SM",
-    "DeepKernelNNGP": "NeuVec",
-    "DeepKernelNNGP_BL_Coef": "NeuVec-AB",
-    "SPGP": "SPGP",
-    "VGP_Wilson2015Deep": "DTSM",
-}
 
-METHOD_ORDER = tuple(METHOD_NAMES)
+METHOD_ORDER = ("VGP", "VGP_SM", "NeuVec", "NeuVec_BL_Coef", "SPGP", "VGP_Wilson2015Deep")
+METHOD_NAMES = {m: METHOD_LABELS[m] for m in METHOD_ORDER}
 DEFAULT_M_VALUES = (10, 30, 50, 70, 90)
 MT15_KERNEL = "MyMaternKernel"
 
@@ -53,7 +55,7 @@ def parse_timings(
             run_match = RUN_RE.search(line)
             if run_match:
                 current_run = (
-                    run_match.group("method"),
+                    io.canonical_method(run_match.group("method")),
                     run_match.group("kernel"),
                     int(run_match.group("m")),
                 )
@@ -89,6 +91,27 @@ def parse_timings(
                 )
             timings[key] = latest_elapsed
 
+    return timings
+
+
+def timings_from_records(
+    path: Path,
+    kernel: str,
+    iteration: int,
+) -> dict[tuple[str, int], float]:
+    """Same as :func:`parse_timings`, from run records' ``run.train_log``."""
+    timings: dict[tuple[str, int], float] = {}
+    for record in io.read_records(path):
+        if record.get("data_type") != "simulation" or record.get("kernel_sim") != kernel:
+            continue
+        log = record.get("run", {}).get("train_log", [])
+        elapsed = [entry["elapsed"] for entry in log if entry["iter"] == iteration]
+        if not elapsed:
+            continue
+        key = (record["model"], int(record["m"]))
+        if key in timings:
+            raise ValueError(f"Duplicate timing for method={key[0]}, kernel={kernel}, m={key[1]}.")
+        timings[key] = elapsed[0]
     return timings
 
 
@@ -188,7 +211,7 @@ def parse_args() -> argparse.Namespace:
             "table in LaTeX or Markdown."
         )
     )
-    parser.add_argument("input", type=Path, help="Path to timing.txt")
+    parser.add_argument("input", type=Path, help="timing log (e.g. results/timing.txt) or run folder")
     parser.add_argument(
         "--format",
         choices=("latex", "markdown"),
@@ -231,7 +254,10 @@ def main() -> int:
         raise ValueError("--iteration must be nonnegative.")
 
     m_values = tuple(args.m_values)
-    timings = parse_timings(args.input, MT15_KERNEL, args.iteration)
+    if args.input.is_dir() or args.input.suffix == ".json":
+        timings = timings_from_records(args.input, MT15_KERNEL, args.iteration)
+    else:
+        timings = parse_timings(args.input, MT15_KERNEL, args.iteration)
     if not timings:
         raise ValueError(
             f"No {MT15_KERNEL} timings at iteration {args.iteration} "

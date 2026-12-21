@@ -6,13 +6,13 @@ library(knitr)
 library(kableExtra)
 library(ggplot2)
 
-model_order <- c("VGP", "VGP_SM", "VGP_Wilson2015Deep", "DeepKernelNNGP", "VGP_true")
+model_order <- c("VGP", "VGP_SM", "VGP_Wilson2015Deep", "NeuVec", "VGP_true")
 kernel_sim_include <- c("MyMaternKernel", "MyNSKernel_Lengthscale", "PeriodicKernel", "TransformedMaternKernel")
 model_labels <- c(
   VGP = "MT15",
   VGP_SM = "SM",
   VGP_Wilson2015Deep = "DTSM",
-  DeepKernelNNGP = "NeuVec",
+  NeuVec = "NeuVec",
   VGP_true = "True"
 )
 kernel_sim_labels <- c(
@@ -21,7 +21,12 @@ kernel_sim_labels <- c(
   PeriodicKernel = "Periodic",
   TransformedMaternKernel = "DTMT15"
 )
-file_path <- "results.txt"
+# Usage (from the repository root): Rscript R/process_sim_rslt.R [results file] [plot dir]
+# The results file holds one JSON record per line (see `python -m neuvec_exp.collect`).
+args <- commandArgs(trailingOnly = TRUE)
+file_path <- if (length(args) >= 1) args[1] else "results/results.txt"
+plot_dir <- if (length(args) >= 2) args[2] else "results/plots"
+dir.create(plot_dir, showWarnings = FALSE, recursive = TRUE)
 lines <- readLines(file_path)
 lines <- lines[nzchar(lines)]
 json_list <- lapply(lines, function(x) {
@@ -37,7 +42,12 @@ df_list <- lapply(json_list, function(x) {
   as.data.frame(x, stringsAsFactors = FALSE)
 })
 # Bind rows, filling missing columns with NA
-df_all <- bind_rows(df_list) %>% mutate(model = factor(model, levels = model_order)) %>%
+# Map method names used before the package was renamed to NeuVec
+legacy_model_names <- c(DeepKernelNNGP = "NeuVec", DeepKernelNNGP_BL_Coef = "NeuVec_BL_Coef")
+df_all <- bind_rows(df_list) %>%
+  mutate(model = ifelse(model %in% names(legacy_model_names),
+                        legacy_model_names[model], model)) %>%
+  mutate(model = factor(model, levels = model_order)) %>%
   mutate(model_label = model_labels[as.character(model)])
 
 # simulation table -----------------------------
@@ -141,15 +151,13 @@ p_nll <- ggplot(df, aes(x = m, y = NLL, color = model_label, group = model_label
     legend.margin = margin(t = -5),
     legend.spacing.y = unit(0.1, "cm")
   )
-if (!dir.exists("plots")) {
-  dir.create("plots")
-}
-ggsave("plots/MSE_vs_m_by_kernel.pdf", p_mse, width = 8, height = 5)
-ggsave("plots/NLL_vs_m_by_kernel.pdf", p_nll, width = 8, height = 5)
+ggsave(file.path(plot_dir, "MSE_vs_m_by_kernel.pdf"), p_mse, width = 8, height = 5)
+ggsave(file.path(plot_dir, "NLL_vs_m_by_kernel.pdf"), p_nll, width = 8, height = 5)
 
 # application table -----------------------------
-cleaned_sim_rslt = df_all %>% filter(data_type == "data") %>% 
-  distinct(kernel_sim, model, m, .keep_all = TRUE)
+cleaned_sim_rslt = df_all %>%
+  filter(data_type == "data", data_name == "Argo", m == 30) %>%
+  distinct(data_name, model, m, .keep_all = TRUE)
 comparison_models <- c("MT15", "SM", "DTSM", "NeuVec")
 df = cleaned_sim_rslt %>%
   filter(model_label %in% comparison_models) %>%

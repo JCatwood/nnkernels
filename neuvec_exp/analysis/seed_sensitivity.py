@@ -1,38 +1,37 @@
-#!/usr/bin/env python3
-"""Aggregate seed-sensitivity JSON records into Markdown tables.
+"""Aggregate seed-sensitivity records into Markdown tables.
 
-Each nonempty line of the input file should be a JSON object containing
-``kernel_sim``, ``model``, and one or more supported performance statistics.
-The dispersion is computed across runs for each kernel/model combination.
+    python -m neuvec_exp.analysis.seed_sensitivity results/seed_sensitivity.txt \
+        -o results/seed_sensitivity.md
+
+Each record should contain ``kernel_sim``, ``model``, and one or more
+supported performance statistics; inputs may be run folders, JSON-Lines files
+or ``>>>``/``<<<`` logs. The dispersion is computed across runs (seeds) for
+each kernel/model combination.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
 
+from .. import io
+from ..labels import METHOD_LABELS, SCENARIO_LABELS
 
-KERNEL_LABELS = {
-    "MyMaternKernel": "MT15",
-    "MyNSKernel_Lengthscale": "RangeNS",
-    "PeriodicKernel": "Periodic",
-    "TransformedMaternKernel": "DTMT15",
-}
-KERNEL_ORDER = list(KERNEL_LABELS)
 
-MODEL_LABELS = {
-    "VGP": "MT15",
-    "VGP_SM": "SM",
-    "DeepKernelNNGP": "NeuVec",
-    "DeepKernelNNGP_BL_Coef": "NeuVec-AB",
-    "SPGP": "SPGP",
-}
-MODEL_ORDER = list(MODEL_LABELS)
+KERNEL_ORDER = [
+    "MyMaternKernel",
+    "MyNSKernel_Lengthscale",
+    "PeriodicKernel",
+    "TransformedMaternKernel",
+]
+KERNEL_LABELS = {k: SCENARIO_LABELS[k] for k in KERNEL_ORDER}
+
+MODEL_ORDER = ["VGP", "VGP_SM", "NeuVec", "NeuVec_BL_Coef", "SPGP"]
+MODEL_LABELS = {m: METHOD_LABELS[m] for m in MODEL_ORDER}
 EXCLUDED_MODELS = {"VGP_Wilson2015Deep"}
 
 METRIC_LABELS = {
@@ -50,7 +49,7 @@ def parse_args() -> argparse.Namespace:
             "simulation kernel and model, and write Markdown tables."
         )
     )
-    parser.add_argument("input", type=Path, help="JSON-lines results file")
+    parser.add_argument("inputs", nargs="+", type=Path, help="result files or run folders")
     parser.add_argument(
         "-o", "--output", type=Path, help="output Markdown file (default: stdout)"
     )
@@ -76,27 +75,6 @@ def parse_args() -> argparse.Namespace:
         help="append the number of runs n to every nonempty cell",
     )
     return parser.parse_args()
-
-
-def read_records(path: Path) -> list[dict]:
-    records: list[dict] = []
-    with path.open(encoding="utf-8") as handle:
-        for line_number, line in enumerate(handle, start=1):
-            text = line.strip()
-            if not text:
-                continue
-            try:
-                value = json.loads(text)
-            except json.JSONDecodeError as exc:
-                raise ValueError(
-                    f"Invalid JSON on nonempty line {line_number}: {exc.msg}"
-                ) from exc
-            if not isinstance(value, dict):
-                raise ValueError(f"Line {line_number} is not a JSON object")
-            records.append(value)
-    if not records:
-        raise ValueError("No JSON records were found")
-    return records
 
 
 def summarize(
@@ -195,7 +173,9 @@ def main() -> int:
     if args.digits < 0:
         raise ValueError("--digits must be nonnegative")
 
-    records = read_records(args.input)
+    records = io.read_records(*args.inputs)
+    if not records:
+        raise ValueError("No JSON records were found")
     summaries = summarize(records, args.metrics)
     markdown = make_markdown(
         summaries,
@@ -217,4 +197,5 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        raise SystemExit(1)
         raise SystemExit(2)

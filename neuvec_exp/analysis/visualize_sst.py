@@ -1,24 +1,23 @@
-#!/usr/bin/env python3
 """Plot SST heatmaps for four randomly selected December days.
 
-The script expects the NetCDF files downloaded by `ghrsst_data.py`, for example:
+The script expects the NetCDF files downloaded by `neuvec_exp.prepare.ghrsst`, for example:
 
-    data/GHRSST_raw/oisst_december_2006.nc
+    data/GHRSST_raw/oisst_dec01_2006.nc
     ...
-    data/GHRSST_raw/oisst_december_2025.nc
+    data/GHRSST_raw/oisst_dec01_2025.nc
 
 It randomly selects four dates across all available files and saves a
 four-panel heatmap.
 
 Example
 -------
-python3 plot_ghrsst_heatmaps.py
+python -m neuvec_exp.analysis.visualize_sst
 
 Specify a reproducible random seed:
-python3 plot_ghrsst_heatmaps.py --seed 123
+python -m neuvec_exp.analysis.visualize_sst --seed 123
 
 Plot four days from one specific year:
-python3 plot_ghrsst_heatmaps.py --year 2025
+python -m neuvec_exp.analysis.visualize_sst --year 2025
 
 Dependencies
 ------------
@@ -34,6 +33,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
 
+from ..paths import DATA_DIR, RESULTS_DIR
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -42,7 +43,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--raw-dir",
         type=Path,
-        default=Path("data/GHRSST_raw"),
+        default=DATA_DIR / "GHRSST_raw",
         help="Directory containing downloaded December NetCDF files.",
     )
     parser.add_argument(
@@ -60,7 +61,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("ghrsst_sst_heatmaps.pdf"),
+        default=RESULTS_DIR / "plots" / "ghrsst_sst_heatmaps.pdf",
         help="Output figure path.",
     )
     parser.add_argument(
@@ -74,9 +75,9 @@ def parse_args() -> argparse.Namespace:
 
 def find_netcdf_files(raw_dir: Path, year: int | None) -> list[Path]:
     if year is None:
-        pattern = "oisst_december_*.nc"
+        pattern = "oisst_dec*_*.nc"
     else:
-        pattern = f"oisst_december_{year}.nc"
+        pattern = f"oisst_dec*_{year}.nc"
 
     files = sorted(raw_dir.glob(pattern))
 

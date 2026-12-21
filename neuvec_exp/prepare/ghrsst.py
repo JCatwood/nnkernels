@@ -1,5 +1,6 @@
-#!/usr/bin/env python3
-"""Download and preprocess NOAA OISST v2.1 data for December 1.
+"""Download and preprocess NOAA OISST v2.1 data for December 1 (GHRSST dataset).
+
+    python -m neuvec_exp.prepare.ghrsst
 
 Default output:
     seed_0  -> December 1, 2006
@@ -24,6 +25,8 @@ import numpy as np
 import pandas as pd
 import requests
 import xarray as xr
+
+from ..paths import DATA_DIR
 
 
 ERDDAP_DATASET_URL = (
@@ -68,10 +71,10 @@ def parse_args() -> Config:
         help="Maximum ocean grid cells retained per year; 0 keeps all.",
     )
     parser.add_argument(
-        "--raw-dir", type=Path, default=Path("data/GHRSST_raw")
+        "--raw-dir", type=Path, default=DATA_DIR / "GHRSST_raw"
     )
     parser.add_argument(
-        "--output-dir", type=Path, default=Path("data/GHRSST")
+        "--output-dir", type=Path, default=DATA_DIR / "GHRSST"
     )
     parser.add_argument("--timeout-seconds", type=int, default=600)
     parser.add_argument("--retries", type=int, default=4)
