@@ -58,7 +58,7 @@ class VanillaCoeffMLP(torch.nn.Module):
     preserving with respect to the conditioning locations.
     """
 
-    def __init__(self, m, nfeatures, dim_middle, nlayer_middle, dropout=0.0):
+    def __init__(self, m, nfeatures, middle_dim, nlayer_middle, dropout=0.0):
         super().__init__()
 
         if m < 1:
@@ -67,7 +67,7 @@ class VanillaCoeffMLP(torch.nn.Module):
         self.m = int(m)
         self.nfeatures = int(nfeatures)
 
-        size_seq = [m * nfeatures] + [dim_middle for _ in range(nlayer_middle)] + [m]
+        size_seq = [m * nfeatures] + [middle_dim for _ in range(nlayer_middle)] + [m]
         self.network = _build_block(size_seq, dropout=dropout, normalize=True)
 
     def forward(self, X):
@@ -100,13 +100,13 @@ class VanillaCoeffMLP(torch.nn.Module):
         return coefficients.unsqueeze(-1)
 
 class NNKernel(torch.nn.Module):
-    def __init__(self, nfeatures, dim_middle, dim_latent, nlayer_middle_rho, nlayer_middle_phi,
+    def __init__(self, nfeatures, middle_dim, dim_latent, nlayer_middle_rho, nlayer_middle_phi,
                  nlayer_middle_rho1, nlayer_middle_rho2, dropout=0.2):
         super().__init__()
-        size_phi = [nfeatures,] + [dim_middle for i in range(nlayer_middle_phi)] + [dim_latent,]
-        size_rho2 = [dim_latent,] + [dim_middle for i in range(nlayer_middle_rho2)] + [dim_latent,]
-        size_rho1 = [dim_latent + dim_latent,] + [dim_middle for i in range(nlayer_middle_rho1)] + [1,]
-        size_rho = [dim_latent,] + [dim_middle for i in range(nlayer_middle_rho)] + [1,]
+        size_phi = [nfeatures,] + [middle_dim for i in range(nlayer_middle_phi)] + [dim_latent,]
+        size_rho2 = [dim_latent,] + [middle_dim for i in range(nlayer_middle_rho2)] + [dim_latent,]
+        size_rho1 = [dim_latent + dim_latent,] + [middle_dim for i in range(nlayer_middle_rho1)] + [1,]
+        size_rho = [dim_latent,] + [middle_dim for i in range(nlayer_middle_rho)] + [1,]
         self.model_coeff = PermPreserveClass(size_phi, size_rho1, size_rho2, dropout=dropout)
         self.model_sd = PermInvarClass(size_phi, size_rho, dropout=dropout)
     
@@ -134,13 +134,13 @@ class NNKernel(torch.nn.Module):
 class NNKernel_BL_Coef(torch.nn.Module):
     """NeuVec ablation with a vanilla MLP for kriging coefficients."""
 
-    def __init__(self, m, nfeatures, dim_middle, dim_latent, nlayer_middle_rho, nlayer_middle_phi, 
+    def __init__(self, m, nfeatures, middle_dim, dim_latent, nlayer_middle_rho, nlayer_middle_phi, 
                  nlayer_middle_coeff, dropout=0.2,):
         super().__init__()
-        size_phi = [nfeatures] + [dim_middle for _ in range(nlayer_middle_phi)] + [dim_latent]
-        size_rho = [dim_latent] + [dim_middle for _ in range(nlayer_middle_rho)] + [1]
+        size_phi = [nfeatures] + [middle_dim for _ in range(nlayer_middle_phi)] + [dim_latent]
+        size_rho = [dim_latent] + [middle_dim for _ in range(nlayer_middle_rho)] + [1]
 
-        self.model_coeff = VanillaCoeffMLP(m=m, nfeatures=nfeatures, dim_middle=dim_middle, 
+        self.model_coeff = VanillaCoeffMLP(m=m, nfeatures=nfeatures, middle_dim=middle_dim, 
             nlayer_middle=nlayer_middle_coeff, dropout=dropout)
         self.model_sd = PermInvarClass(size_phi, size_rho, dropout=dropout)
 

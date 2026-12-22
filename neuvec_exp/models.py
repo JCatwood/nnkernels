@@ -16,18 +16,24 @@ Method names (CLI / results)  ->  label in the paper
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Optional, Union
 
 import NeuVec
 
 # Hidden sizes of the NeuVec networks.
 NET_SIZES = {
-    "small": {"latent_dim": 32, "dim_middle": 64},
-    "big": {"latent_dim": 64, "dim_middle": 128},
-    "Argo": {"latent_dim": 16, "dim_middle": 16},
-    "GHRSST": {"latent_dim": 16, "dim_middle": 16},
+    "small": {"latent_dim": 32, "middle_dim": 64},
+    "big": {"latent_dim": 64, "middle_dim": 128},
+    "Argo": {"latent_dim": 16, "middle_dim": 16},
+    "GHRSST": {"latent_dim": 16, "middle_dim": 16},
 }
+
+
+def auto_dim(m: int) -> int:
+    """Width used by ``"auto"`` (for both hidden and latent dims): min(256, 2^ceil(log2(2m)))."""
+    return min(256, 2 ** math.ceil(math.log2(2 * m)))
 
 
 @dataclass
@@ -37,6 +43,9 @@ class ModelOptions:
     net_size: str = "small"
     nn_mean: bool = False
     dropout: float = 0.0
+    # Overrides of the NET_SIZES preset: None keeps it, "auto" picks a size from m, an int sets it.
+    latent_dim: Optional[Union[int, str]] = None
+    middle_dim: Optional[Union[int, str]] = None
 
 
 Builder = Callable[[ModelOptions], tuple]
@@ -56,6 +65,19 @@ def build_model(method: str, opts: ModelOptions):
     if opts.net_size not in NET_SIZES:
         raise ValueError(f"Unknown net_size {opts.net_size!r}; expected one of {list(NET_SIZES)}")
     return MODEL_BUILDERS[method](opts)
+
+
+def net_dims(opts: ModelOptions) -> tuple:
+    """(middle_dim, latent_dim) of the NeuVec networks: preset, ``"auto"`` or explicit."""
+    preset = NET_SIZES[opts.net_size]
+
+    def resolve(value, key, auto):
+        if value is None:
+            return preset[key]
+        return auto if value == "auto" else int(value)
+
+    auto = auto_dim(opts.m)
+    return resolve(opts.middle_dim, "middle_dim", auto), resolve(opts.latent_dim, "latent_dim", auto)
 
 
 def _mean(opts: ModelOptions):
@@ -84,9 +106,9 @@ def build_neuvec(opts: ModelOptions):
     nfeatures = NeuVec.input_transformed_dim(opts.d, INPUT_TRANS_TYPE)
     MeanClass, mean_init = _mean(opts)
     CovClass = NeuVec.NNKernel
-    size = NET_SIZES[opts.net_size]
+    middle_dim, latent_dim = net_dims(opts)
     n_rho, n_phi, n_rho1, n_rho2 = 3, 3, 3, 3
-    cov_init = [nfeatures, size["dim_middle"], size["latent_dim"],
+    cov_init = [nfeatures, middle_dim, latent_dim,
                 n_rho, n_phi, n_rho1, n_rho2, opts.dropout]
     model = NeuVec.NeuVec(MeanClass, CovClass, mean_init, cov_init, INPUT_TRANS_TYPE)
     return model, _specs(MeanClass, mean_init, CovClass, cov_init, input_trans_type=INPUT_TRANS_TYPE)
@@ -102,9 +124,9 @@ def build_neuvec_anchor(opts: ModelOptions):
     nfeatures = NeuVec.input_transformed_dim(opts.d, INPUT_TRANS_TYPE)
     MeanClass, mean_init = _mean(opts)
     CovClass = NeuVec.NNKernel
-    size = NET_SIZES[opts.net_size]
+    middle_dim, latent_dim = net_dims(opts)
     n_rho, n_phi, n_rho1, n_rho2 = 3, 3, 3, 3
-    cov_init = [nfeatures, size["dim_middle"], size["latent_dim"],
+    cov_init = [nfeatures, middle_dim, latent_dim,
                 n_rho, n_phi, n_rho1, n_rho2, opts.dropout]
     base_init = [0.5, [0.1] * opts.d, 1.5, 0.01]  # same initialization as VGP
     model = NeuVec.NeuVec(MeanClass, CovClass, mean_init, cov_init, INPUT_TRANS_TYPE,
@@ -119,9 +141,9 @@ def build_neuvec_ablation(opts: ModelOptions):
     nfeatures = NeuVec.input_transformed_dim(opts.d, INPUT_TRANS_TYPE)
     MeanClass, mean_init = _mean(opts)
     CovClass = NeuVec.NNKernel_BL_Coef
-    size = NET_SIZES[opts.net_size]
+    middle_dim, latent_dim = net_dims(opts)
     n_rho, n_phi, n_coeff = 3, 3, 3
-    cov_init = [opts.m, nfeatures, size["dim_middle"], size["latent_dim"],
+    cov_init = [opts.m, nfeatures, middle_dim, latent_dim,
                 n_rho, n_phi, n_coeff, opts.dropout]
     model = NeuVec.NeuVec(MeanClass, CovClass, mean_init, cov_init, INPUT_TRANS_TYPE)
     return model, _specs(MeanClass, mean_init, CovClass, cov_init,

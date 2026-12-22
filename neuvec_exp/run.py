@@ -39,6 +39,19 @@ TRAIN_FLAGS = {  # CLI flag -> TrainConfig field
 }
 
 
+def _dim(text: str):
+    """Network-size argument: ``auto`` or a positive integer."""
+    if text == "auto":
+        return text
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected 'auto' or a positive integer, got {text!r}")
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be positive")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m neuvec_exp.run",
@@ -63,6 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda"))
     p.add_argument("--net-size", choices=tuple(NET_SIZES),
                    help="NeuVec network size; if omitted: dataset preset, else big on GPU / small on CPU")
+
+    p.add_argument("--latent-dim", type=_dim, default=None, metavar="{N,auto}",
+                   help="NeuVec latent (pooled) dimension; default: from --net-size; auto: grows with m")
+    p.add_argument("--middle-dim", type=_dim, default=None, metavar="{N,auto}",
+                   help="NeuVec hidden width; default: from --net-size; auto: 128")
 
     t = p.add_argument_group("training (defaults depend on device and scenario, see config.py)")
     for name, typ in TRAIN_FLAGS.items():
@@ -93,6 +111,7 @@ def make_config(args: argparse.Namespace) -> RunConfig:
         kernel=args.kernel, dataset=args.dataset, seed=args.seed,
         test_seed=args.test_seed if args.test_seed is not None else args.seed,
         device=device.type, train=train_cfg,
+        latent_dim=args.latent_dim, middle_dim=args.middle_dim,
     )
     if scenario == "data":
         cfg.preset = dataset_preset(args.dataset)
@@ -139,6 +158,7 @@ def run(cfg: RunConfig) -> io.Record:
     model, model_specs = build_model(cfg.method, ModelOptions(
         d=cfg.d, m=cfg.m, net_size=cfg.net_size,
         nn_mean=cfg.preset.nn_mean, dropout=cfg.train.dropout,
+        latent_dim=cfg.latent_dim, middle_dim=cfg.middle_dim,
     ))
     result = train(model, loader, cfg.m, cfg.train, device, cfg.scenario)
     scores = evaluate(model, loader, cfg.m, device, cfg.scenario, n_test=cfg.train.n_test,

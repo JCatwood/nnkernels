@@ -8,7 +8,7 @@ here so that a run is fully described by a :class:`RunConfig`.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Optional
+from typing import Optional, Union
 
 import NeuVec
 
@@ -145,6 +145,8 @@ class RunConfig:
     test_seed: Optional[int] = None  # simulation test points; None -> use ``seed``
     device: str = "cpu"
     net_size: Optional[str] = None
+    latent_dim: Optional[Union[int, str]] = None  # None: net_size preset; "auto"; or an int
+    middle_dim: Optional[Union[int, str]] = None
     train: Optional[TrainConfig] = None
     preset: DatasetPreset = field(default_factory=DatasetPreset)
 

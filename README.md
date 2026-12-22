@@ -147,3 +147,14 @@ METHODS="VGP NeuVec NeuVec_Anchor" ./sweeps/local.sh data --warmup-iters 500
 ```
 
 `--warmup-iters K` (ignored by the other methods) trains the kernel and mean alone for the first K iterations.
+
+### Network size
+
+`--net-size` picks a preset (`small`, `big`, or the dataset-specific `Argo` / `GHRSST`). Two optional arguments override its two widths:
+`--middle-dim` (hidden width) and `--latent-dim` (dimension of the pooled representation). Each takes an integer or `auto`; the default is to keep the preset.
+`auto` gives `min(256, 2^ceil(log2(2m)))` for either width (32, 64, 128, 256, 256 for m = 10, 30, 50, 70, 90).
+The file name does not encode the size, so add `--tag` when comparing sizes, e.g.
+
+```bash
+python -m neuvec_exp.run --method NeuVec --kernel MyMaternKernel --d 3 --m 90 --latent-dim 256 --tag latent256
+```
