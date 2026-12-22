@@ -2,7 +2,7 @@
 
 A *record* is a flat JSON object describing one run, e.g.::
 
-    {"data_type": "simulation", "kernel_sim": "MyMaternKernel", "model": "VGP",
+    {"data_type": "simulation", "kernel_sim": "MT15", "model": "VGP_MT",
      "d": 3, "m": 30, "seed": 123, "NLL": ..., "NLL_SE": ..., ...,
      "model_specs": {...}, "time_total": ...,
      "run": {"name": ..., "config": {...}, "train_log": [...], ...}}
@@ -27,17 +27,6 @@ from pathlib import Path
 from typing import Any, Iterable
 
 Record = dict[str, Any]
-
-# Method names used before the package was renamed to NeuVec.
-LEGACY_METHOD_NAMES = {
-    "DeepKernelNNGP": "NeuVec",
-    "DeepKernelNNGP_BL_Coef": "NeuVec_BL_Coef",
-}
-
-
-def canonical_method(name: str) -> str:
-    return LEGACY_METHOD_NAMES.get(name, name)
-
 
 BLOCK_RE = re.compile(r"^>>>\s*$(.*?)^<<<\s*$", flags=re.DOTALL | re.MULTILINE)
 
@@ -104,10 +93,7 @@ def _read_file(path: Path) -> list[Record]:
 
 
 def read_records(*paths: Path | str) -> list[Record]:
-    """Read records from files and/or directories (see module docstring).
-
-    Legacy method names (``DeepKernelNNGP*``) are mapped to the current ones.
-    """
+    """Read records from files and/or directories (see module docstring)."""
     records: list[Record] = []
     for path in map(Path, paths):
         if path.is_dir():
@@ -117,9 +103,6 @@ def read_records(*paths: Path | str) -> list[Record]:
             records.extend(_read_file(path))
         else:
             raise FileNotFoundError(path)
-    for record in records:
-        if "model" in record:
-            record["model"] = canonical_method(record["model"])
     return records
 
 

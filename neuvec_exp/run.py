@@ -2,11 +2,11 @@
 
 Simulation study (GP draws from a known kernel)::
 
-    python -m neuvec_exp.run --method NeuVec --kernel MyMaternKernel --d 3 --m 30
+    python -m neuvec_exp.run --method NeuVec --kernel MT15 --d 3 --m 30
 
 Stored datasets under ``data/`` (Argo, GHRSST, SimLarge_*)::
 
-    python -m neuvec_exp.run --method VGP --dataset Argo --m 30
+    python -m neuvec_exp.run --method VGP_MT --dataset Argo --m 30
 
 Each run writes ``results/runs/<run name>.json`` (metrics, model specs, full
 configuration and training log) and prints the summary record between
@@ -64,7 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
     scen = p.add_mutually_exclusive_group(required=True)
     scen.add_argument("--kernel", choices=SIM_KERNEL_NAMES,
                       help="Simulation study with this data-generating kernel")
-    scen.add_argument("--dataset", help="Dataset folder under data/ (e.g. Argo, GHRSST, SimLarge_MyMaternKernel)")
+    scen.add_argument("--dataset", help="Dataset folder under data/ (e.g. Argo, GHRSST, SimLarge_MT15)")
     p.add_argument("--d", type=int,
                    help="Input dimension (required for --kernel; inferred from the data for --dataset)")
     p.add_argument("--n-replicates", type=int,

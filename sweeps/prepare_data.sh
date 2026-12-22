@@ -14,7 +14,7 @@
 # argo and ghrsst need internet access. On the cluster, run this on a login node (compute nodes
 # often have no network) or prepare data/ on the laptop and copy it over; sbatch jobs then only read it.
 # Existing downloads in data/*_raw are reused. Options for one dataset go directly to its module,
-# e.g. python -m neuvec_exp.prepare.simlarge --kernels MyMaternKernel --n-replicates 1 --n-total 500
+# e.g. python -m neuvec_exp.prepare.simlarge --kernels MT15 --n-replicates 1 --n-total 500
 cd "$(dirname "$0")/.."
 [ -f .venv/bin/activate ] && source .venv/bin/activate
 [ -f venv/bin/activate ] && source venv/bin/activate

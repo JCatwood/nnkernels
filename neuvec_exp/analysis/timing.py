@@ -19,10 +19,10 @@ from .. import io
 from ..labels import METHOD_LABELS
 
 
-METHOD_ORDER = ("VGP", "VGP_SM", "NeuVec", "NeuVec_Anchor", "NeuVec_BL_Coef", "SPGP", "VGP_Wilson2015Deep")
+METHOD_ORDER = ("VGP_MT", "VGP_SM", "NeuVec", "NeuVec_AK", "NeuVec_AB", "SPGP", "VGP_DTSM")
 METHOD_NAMES = {m: METHOD_LABELS[m] for m in METHOD_ORDER}
 DEFAULT_M_VALUES = (10, 30, 50, 70, 90)
-MT15_KERNEL = "MyMaternKernel"
+MT15_KERNEL = "MT15"
 
 RUN_RE = re.compile(
     r"Running:\s*method=(?P<method>[^,\s]+),\s*"
@@ -55,7 +55,7 @@ def parse_timings(
             run_match = RUN_RE.search(line)
             if run_match:
                 current_run = (
-                    io.canonical_method(run_match.group("method")),
+                    run_match.group("method"),
                     run_match.group("kernel"),
                     int(run_match.group("m")),
                 )

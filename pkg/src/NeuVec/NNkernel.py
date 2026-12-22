@@ -131,7 +131,7 @@ class NNKernel(torch.nn.Module):
         cond_sd = torch.exp(self.model_sd(locs_trans_batch)).unsqueeze(-1)
         return krig_coeff, cond_sd
 
-class NNKernel_BL_Coef(torch.nn.Module):
+class NNKernel_VanillaCoef(torch.nn.Module):
     """NeuVec ablation with a vanilla MLP for kriging coefficients."""
 
     def __init__(self, m, nfeatures, middle_dim, dim_latent, nlayer_middle_rho, nlayer_middle_phi, 

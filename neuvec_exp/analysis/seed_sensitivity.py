@@ -23,16 +23,16 @@ from ..labels import METHOD_LABELS, SCENARIO_LABELS
 
 
 KERNEL_ORDER = [
-    "MyMaternKernel",
-    "MyNSKernel_Lengthscale",
-    "PeriodicKernel",
-    "TransformedMaternKernel",
+    "MT15",
+    "RangeNS",
+    "Periodic",
+    "DTMT15",
 ]
 KERNEL_LABELS = {k: SCENARIO_LABELS[k] for k in KERNEL_ORDER}
 
-MODEL_ORDER = ["VGP", "VGP_SM", "NeuVec", "NeuVec_Anchor", "NeuVec_BL_Coef", "SPGP"]
+MODEL_ORDER = ["VGP_MT", "VGP_SM", "NeuVec", "NeuVec_AK", "NeuVec_AB", "SPGP"]
 MODEL_LABELS = {m: METHOD_LABELS[m] for m in MODEL_ORDER}
-EXCLUDED_MODELS = {"VGP_Wilson2015Deep"}
+EXCLUDED_MODELS = {"VGP_DTSM"}
 
 METRIC_LABELS = {
     "MSE": "MSE",
@@ -163,7 +163,7 @@ def make_markdown(
 
     note = (
         f"*Each cell reports the across-run mean, with {abbreviation} on the "
-        "second line. `VGP_Wilson2015Deep` is excluded.*"
+        "second line. `VGP_DTSM` is excluded.*"
     )
     return "\n\n".join(sections + [note]) + "\n"
 

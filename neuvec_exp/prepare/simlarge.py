@@ -26,7 +26,7 @@ Example
 python -m neuvec_exp.prepare.simlarge
 
 Generate only one kernel for a smoke test:
-python -m neuvec_exp.prepare.simlarge --kernels MyMaternKernel --n-replicates 1 --n-total 500
+python -m neuvec_exp.prepare.simlarge --kernels MT15 --n-replicates 1 --n-total 500
 
 Dependencies
 ------------
@@ -113,28 +113,28 @@ def downscaled_kernel_config(d: int) -> dict[str, dict[str, Any]]:
 
     The mapping follows the argument conventions in neuvec_exp.config.sim_kernel_config:
 
-    * MyMaternKernel:
+    * MT15:
         ARD lengthscales 0.3 -> 0.1.
-    * MyNSKernel_Lengthscale:
+    * RangeNS:
         the kernel's spatial lengthscale function is multiplied by 1/3 by
         shifting its log-lengthscale intercepts by -log(3). This assumes the
         first and third parameters are log-scale intercepts and the second and
         fourth are spatial slopes, consistent with the existing parameterization.
-    * PeriodicKernel:
+    * Periodic:
         the lengthscale parameter 0.5 -> 0.5/3; the period is unchanged.
-    * TransformedMaternKernel:
+    * DTMT15:
         the Matérn lengthscale 0.1*sqrt(d) -> (0.1*sqrt(d))/3.
     """
     base = sim_kernel_config(d)
     log_three = math.log(3.0)
 
     return {
-        "MyMaternKernel": {
-            "class": base["MyMaternKernel"]["class"],
+        "MT15": {
+            "class": base["MT15"]["class"],
             "init": [1.0, [0.1 for _ in range(d)], 1.5, 0.01],
         },
-        "MyNSKernel_Lengthscale": {
-            "class": base["MyNSKernel_Lengthscale"]["class"],
+        "RangeNS": {
+            "class": base["RangeNS"]["class"],
             "init": [
                 -2.0 - log_three,
                 1.0,
@@ -143,12 +143,12 @@ def downscaled_kernel_config(d: int) -> dict[str, dict[str, Any]]:
                 0.01,
             ],
         },
-        "PeriodicKernel": {
-            "class": base["PeriodicKernel"]["class"],
+        "Periodic": {
+            "class": base["Periodic"]["class"],
             "init": [1.0, 0.5 / 3.0, d, 0.01],
         },
-        "TransformedMaternKernel": {
-            "class": base["TransformedMaternKernel"]["class"],
+        "DTMT15": {
+            "class": base["DTMT15"]["class"],
             "init": [d, 1.0, 0.1 * math.sqrt(d) / 3.0, 1.5, 0.01],
         },
     }

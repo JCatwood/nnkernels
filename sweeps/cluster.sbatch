@@ -17,12 +17,12 @@
 #   EXPERIMENT=data DATASETS="Argo" sbatch --array=0-4 sweeps/cluster.sbatch        # Argo rerun (+4 more training seeds)
 #   EXPERIMENT=data DATASETS="GHRSST" sbatch --array=0-4 sweeps/cluster.sbatch      # second real dataset
 #   M_VALUES="10 30 50 70 90" sbatch --array=0-2 sweeps/cluster.sbatch              # error bars of the m-sweep
-#   METHODS="VGP_Wilson2015Deep" KERNELS="PeriodicKernel" RUN_ARGS="--max-hours 40" \
+#   METHODS="VGP_DTSM" KERNELS="Periodic" RUN_ARGS="--max-hours 40" \
 #       sbatch --array=0-2 -t 48:00:00 sweeps/cluster.sbatch                        # slow method on its own
 #
 # Settings (environment variables):
 #   EXPERIMENT   sim (default) | data
-#   METHODS      default "VGP VGP_SM NeuVec NeuVec_BL_Coef SPGP"  (add VGP_Wilson2015Deep = DTSM, very slow)
+#   METHODS      default "VGP_MT VGP_SM NeuVec NeuVec_AB SPGP"  (add VGP_DTSM = DTSM, very slow)
 #   sim:         KERNELS (default: all four), M_VALUES (default "30"), D (default 3)
 #   data:        DATASETS (default "Argo"), M (default 30)
 #   RUN_ARGS     extra options for neuvec_exp.run, e.g. "--max-hours 10"
@@ -38,14 +38,14 @@ source ./venv/bin/activate
 cd "${SLURM_SUBMIT_DIR:-.}"
 
 experiment=${EXPERIMENT:-sim}
-METHODS=${METHODS:-"VGP VGP_SM NeuVec NeuVec_BL_Coef SPGP"}
+METHODS=${METHODS:-"VGP_MT VGP_SM NeuVec NeuVec_AB SPGP"}
 seed=$((SLURM_ARRAY_TASK_ID + 123))
 
 echo "Array Task ID: $SLURM_ARRAY_TASK_ID"
 echo "Calculated seed $seed"
 
 if [ "$experiment" = sim ]; then
-    KERNELS=${KERNELS:-"MyMaternKernel MyNSKernel_Lengthscale PeriodicKernel TransformedMaternKernel"}
+    KERNELS=${KERNELS:-"MT15 RangeNS Periodic DTMT15"}
     M_VALUES=${M_VALUES:-"30"}
     D=${D:-3}
     for m in $M_VALUES; do

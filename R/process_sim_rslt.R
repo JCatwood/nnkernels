@@ -6,20 +6,20 @@ library(knitr)
 library(kableExtra)
 library(ggplot2)
 
-model_order <- c("VGP", "VGP_SM", "VGP_Wilson2015Deep", "NeuVec", "VGP_true")
-kernel_sim_include <- c("MyMaternKernel", "MyNSKernel_Lengthscale", "PeriodicKernel", "TransformedMaternKernel")
+model_order <- c("VGP_MT", "VGP_SM", "VGP_DTSM", "NeuVec", "VGP_true")
+kernel_sim_include <- c("MT15", "RangeNS", "Periodic", "DTMT15")
 model_labels <- c(
-  VGP = "MT15",
+  VGP_MT = "MT15",
   VGP_SM = "SM",
-  VGP_Wilson2015Deep = "DTSM",
+  VGP_DTSM = "DTSM",
   NeuVec = "NeuVec",
   VGP_true = "True"
 )
 kernel_sim_labels <- c(
-  MyMaternKernel = "MT15",
-  MyNSKernel_Lengthscale = "RangeNS",
-  PeriodicKernel = "Periodic",
-  TransformedMaternKernel = "DTMT15"
+  MT15 = "MT15",
+  RangeNS = "RangeNS",
+  Periodic = "Periodic",
+  DTMT15 = "DTMT15"
 )
 # Usage (from the repository root): Rscript R/process_sim_rslt.R [results file] [plot dir]
 # The results file holds one JSON record per line (see `python -m neuvec_exp.collect`).
@@ -42,11 +42,7 @@ df_list <- lapply(json_list, function(x) {
   as.data.frame(x, stringsAsFactors = FALSE)
 })
 # Bind rows, filling missing columns with NA
-# Map method names used before the package was renamed to NeuVec
-legacy_model_names <- c(DeepKernelNNGP = "NeuVec", DeepKernelNNGP_BL_Coef = "NeuVec_BL_Coef")
 df_all <- bind_rows(df_list) %>%
-  mutate(model = ifelse(model %in% names(legacy_model_names),
-                        legacy_model_names[model], model)) %>%
   mutate(model = factor(model, levels = model_order)) %>%
   mutate(model_label = model_labels[as.character(model)])
 

@@ -5,10 +5,10 @@
 #   ./sweeps/local.sh data           # stored datasets under data/ (Argo, GHRSST, SimLarge_*)
 #
 # Settings are environment variables (the defaults are deliberately small):
-#   METHODS   methods to run               default "NeuVec VGP"
-#             (VGP VGP_SM VGP_Wilson2015Deep NeuVec NeuVec_BL_Coef SPGP)
+#   METHODS   methods to run               default "NeuVec VGP_MT"
+#             (VGP_MT VGP_SM VGP_DTSM NeuVec NeuVec_AB SPGP)
 #   SEEDS     training/test seeds          default "123"
-#   sim:      KERNELS (default "MyMaternKernel"), M_VALUES (default "30"), D (default 3)
+#   sim:      KERNELS (default "MT15"), M_VALUES (default "30"), D (default 3)
 #   data:     DATASETS (default "Argo"), M (default 30)
 # Options after the experiment name go to neuvec_exp.run, e.g. a very short training run:
 #   ./sweeps/local.sh sim --n-iter 501
@@ -21,11 +21,11 @@ cd "$(dirname "$0")/.."
 [ -f .venv/bin/activate ] && source .venv/bin/activate
 
 experiment=${1:-sim}; [ $# -gt 0 ] && shift
-METHODS=${METHODS:-"NeuVec VGP"}
+METHODS=${METHODS:-"NeuVec VGP_MT"}
 SEEDS=${SEEDS:-"123"}
 
 if [ "$experiment" = sim ]; then
-    KERNELS=${KERNELS:-"MyMaternKernel"}
+    KERNELS=${KERNELS:-"MT15"}
     M_VALUES=${M_VALUES:-"30"}
     D=${D:-3}
     for seed in $SEEDS; do

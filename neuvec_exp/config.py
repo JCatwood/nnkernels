@@ -17,29 +17,29 @@ import NeuVec
 # --------------------------------------------------------------------------
 
 SIM_KERNEL_NAMES = (
-    "MyMaternKernel",
-    "MyNSKernel_Lengthscale",
-    "PeriodicKernel",
-    "TransformedMaternKernel",
+    "MT15",
+    "RangeNS",
+    "Periodic",
+    "DTMT15",
 )
 
 
 def sim_kernel_config(d: int) -> dict:
     """Kernel class and constructor arguments of each data-generating kernel."""
     return {
-        "MyMaternKernel": {
+        "MT15": {
             "class": NeuVec.MyMaternKernel,
             "init": [1.0, [0.3 for _ in range(d)], 1.5, 0.01],
         },
-        "MyNSKernel_Lengthscale": {
+        "RangeNS": {
             "class": NeuVec.MyNSKernel_Lengthscale,
             "init": [-2.0, 1.0, -1.0, 1.0, 0.01],
         },
-        "PeriodicKernel": {
+        "Periodic": {
             "class": NeuVec.PeriodicKernel,
             "init": [1.0, 0.5, d, 0.01],
         },
-        "TransformedMaternKernel": {
+        "DTMT15": {
             "class": NeuVec.TransformedMaternKernel,
             "init": [d, 1.0, 0.1 * (d ** 0.5), 1.5, 0.01],
         },

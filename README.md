@@ -34,14 +34,12 @@ Method names used on the command line and in result files, with their labels in 
 | CLI / results            | Paper     | Description |
 | :--                      | :--       | :-- |
 | `NeuVec`                | NeuVec    | proposed Neural Vecchia kernel |
-| `NeuVec_Anchor`         | NeuVec-AK | NeuVec anchored on a Matérn kernel: β = β⁰ + 𝒲^μ, σ = σ⁰·exp(𝒲^σ), networks start at 0 (use `--warmup-iters K` to train the kernel alone first) |
-| `NeuVec_BL_Coef`        | NeuVec-AB | NeuVec with a vanilla-MLP coefficient network (ablation) |
-| `VGP`                    | MT15      | Vecchia GP with a Matérn-1.5 kernel |
+| `NeuVec_AK`         | NeuVec-AK | NeuVec anchored on a Matérn kernel: β = β⁰ + 𝒲^μ, σ = σ⁰·exp(𝒲^σ), networks start at 0 (use `--warmup-iters K` to train the kernel alone first) |
+| `NeuVec_AB`        | NeuVec-AB | NeuVec with a vanilla-MLP coefficient network (ablation) |
+| `VGP_MT`                    | MT15      | Vecchia GP with a Matérn-1.5 kernel |
 | `VGP_SM`                 | SM        | Vecchia GP with a spectral-mixture kernel |
-| `VGP_Wilson2015Deep`     | DTSM      | Vecchia GP with a deep (MLP + SM) kernel |
+| `VGP_DTSM`     | DTSM      | Vecchia GP with a deep (MLP + SM) kernel |
 | `SPGP`                   | SPGP      | sparse pseudo-input GP (`m` pseudo-inputs) |
-
-Older result files (e.g. `results/results.txt`) use the previous names `DeepKernelNNGP` and `DeepKernelNNGP_BL_Coef`; they are mapped to the new names when read.
 
 # Setup
 Any recent stable Python / R version should work.
@@ -59,19 +57,19 @@ All commands below are run from this folder.
 One run is configured entirely by named flags (see `python -m neuvec_exp.run --help`):
 ```
 # simulation study: GP draws from a known kernel
-python -m neuvec_exp.run --method NeuVec --kernel MyMaternKernel --d 3 --m 30
+python -m neuvec_exp.run --method NeuVec --kernel MT15 --d 3 --m 30
 
 # stored dataset under data/<name>/seed_<k>/{train,test}/{x,y}.csv
-python -m neuvec_exp.run --method VGP --dataset Argo --m 30
+python -m neuvec_exp.run --method VGP_MT --dataset Argo --m 30
 ```
-* `--kernel` is one of `MyMaternKernel`, `MyNSKernel_Lengthscale`, `PeriodicKernel`, `TransformedMaternKernel` (defined in `neuvec_exp/config.py`).
+* `--kernel` is one of `MT15`, `RangeNS`, `Periodic`, `DTMT15` (defined in `neuvec_exp/config.py`).
 * `--dataset` uses every `seed_<k>` replicate found unless `--n-replicates` is given; the input dimension is read from the data. Dataset-specific options (e.g. Argo's cross-float neighbour search and its NN mean / network size) are presets in `config.py`.
 * Training defaults reproduce the paper: 60001 iterations with batch 2048 on GPU, 3001 with batch 1024 on CPU; learning rate 1e-3 with cosine decay; dropout 0.3 for data and 0 for simulation. Each can be overridden (`--n-iter`, `--batch-size`, `--lr`, `--dropout`, ...).
 
 ## Outputs
-Each run writes `results/runs/<name>.json`, e.g. `sim_MyMaternKernel_NeuVec_d3_m30_seed123.json`:
+Each run writes `results/runs/<name>.json`, e.g. `sim_MT15_NeuVec_d3_m30_seed123.json`:
 ```
-{"data_type": "simulation", "kernel_sim": "MyMaternKernel", "model": "NeuVec",
+{"data_type": "simulation", "kernel_sim": "MT15", "model": "NeuVec",
  "d": 3, "m": 30, "seed": 123,
  "NLL": ..., "NLL_SE": ..., "CRPS": ..., "CRPS_SE": ..., "MSE": ..., "MSE_SE": ...,
  "Coverage95": ..., "Coverage95_SE": ..., "model_specs": {...}, "time_total": ...,
@@ -95,16 +93,16 @@ Argo and GHRSST are downloaded (internet needed): on the cluster run this on a l
 
 ## Simulation study
 ```
-METHODS="VGP VGP_SM VGP_Wilson2015Deep NeuVec SPGP" KERNELS="MyMaternKernel MyNSKernel_Lengthscale PeriodicKernel TransformedMaternKernel" \
+METHODS="VGP_MT VGP_SM VGP_DTSM NeuVec SPGP" KERNELS="MT15 RangeNS Periodic DTMT15" \
     M_VALUES="10 30 50 70 90" ./sweeps/local.sh sim     # or sbatch on the cluster, see below
 ```
 `local.sh sim` also computes the true-kernel reference (`neuvec_exp.true_kernel`) for each `m` and seed. Grid and seed are environment variables (`SEEDS`, `METHODS`, `KERNELS`, `M_VALUES`, `D`); extra arguments are passed to `neuvec_exp.run`.
 
 ## Argo, GHRSST and large simulated datasets
 ```
-DATASETS=Argo   METHODS="VGP VGP_SM VGP_Wilson2015Deep NeuVec SPGP" ./sweeps/local.sh data
-DATASETS=GHRSST METHODS="VGP VGP_SM VGP_Wilson2015Deep NeuVec SPGP" ./sweeps/local.sh data
-DATASETS="SimLarge_MyMaternKernel SimLarge_PeriodicKernel" METHODS="NeuVec NeuVec_BL_Coef" ./sweeps/local.sh data
+DATASETS=Argo   METHODS="VGP_MT VGP_SM VGP_DTSM NeuVec SPGP" ./sweeps/local.sh data
+DATASETS=GHRSST METHODS="VGP_MT VGP_SM VGP_DTSM NeuVec SPGP" ./sweeps/local.sh data
+DATASETS="SimLarge_MT15 SimLarge_Periodic" METHODS="NeuVec NeuVec_AB" ./sweeps/local.sh data
 python -m neuvec_exp.analysis.visualize_sst  # optional GHRSST heatmaps
 ```
 `DATASETS` takes any folder name under `data/` (Argo: 17 yearly replicates, GHRSST: 20). On the cluster use `EXPERIMENT=data DATASETS="..." sbatch sweeps/cluster.sbatch`.
@@ -112,7 +110,7 @@ python -m neuvec_exp.analysis.visualize_sst  # optional GHRSST heatmaps
 ## Additional experiments (revision)
 Two scripts run the experiments needed for the revision (the Argo rerun, GHRSST, seed variability and the paired-test-point protocol). Both loop over methods, kernels/datasets and seeds, call `neuvec_exp.run` (and, for simulations, `neuvec_exp.true_kernel`), and skip runs whose result file already exists, so interrupted sweeps can be restarted.
 ```
-# laptop, small scale (defaults: NeuVec and VGP, one kernel, one seed); settings via environment variables
+# laptop, small scale (defaults: NeuVec and VGP_MT, one kernel, one seed); settings via environment variables
 ./sweeps/local.sh sim --n-iter 501
 METHODS="NeuVec SPGP" DATASETS="Argo GHRSST" ./sweeps/local.sh data
 
@@ -139,11 +137,11 @@ python -m neuvec_exp.analysis.timing results/timing.txt           # or a runs fo
 
 ### Anchored NeuVec (pilot)
 
-`NeuVec_Anchor` adds the networks as corrections to a Matérn Vecchia GP. Check the setup with
-`python -m neuvec_exp.analysis.anchor_check` (at initialization it must reproduce `VGP`), then e.g.
+`NeuVec_AK` adds the networks as corrections to a Matérn Vecchia GP. Check the setup with
+`python -m neuvec_exp.analysis.anchor_check` (at initialization it must reproduce `VGP_MT`), then e.g.
 
 ```bash
-METHODS="VGP NeuVec NeuVec_Anchor" ./sweeps/local.sh data --warmup-iters 500
+METHODS="VGP_MT NeuVec NeuVec_AK" ./sweeps/local.sh data --warmup-iters 500
 ```
 
 `--warmup-iters K` (ignored by the other methods) trains the kernel and mean alone for the first K iterations.
@@ -156,5 +154,5 @@ METHODS="VGP NeuVec NeuVec_Anchor" ./sweeps/local.sh data --warmup-iters 500
 The file name does not encode the size, so add `--tag` when comparing sizes, e.g.
 
 ```bash
-python -m neuvec_exp.run --method NeuVec --kernel MyMaternKernel --d 3 --m 90 --latent-dim 256 --tag latent256
+python -m neuvec_exp.run --method NeuVec --kernel MT15 --d 3 --m 90 --latent-dim 256 --tag latent256
 ```
