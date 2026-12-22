@@ -176,7 +176,7 @@ def build_vgp_sm(opts: ModelOptions):
 @register("VGP_Wilson2015Deep")
 def build_vgp_dtsm(opts: ModelOptions):
     d, q = opts.d, 6  # MLP maps d -> 2 features, then a q-component SM kernel
-    cov_init = [[d, 1000, 1000, 500, 50, 2], [0.1] * q,
+    cov_init = [[d, 512, 512, 256, 64, 2], [0.1] * q,
                 [[0] * 2 for _ in range(q)], [[1] * 2 for _ in range(q)], 0.01]
     return _vecchia(opts, NeuVec.Wilson2015Deep, cov_init)
 
