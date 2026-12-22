@@ -110,6 +110,14 @@ class NNKernel(torch.nn.Module):
         self.model_coeff = PermPreserveClass(size_phi, size_rho1, size_rho2, dropout=dropout)
         self.model_sd = PermInvarClass(size_phi, size_rho, dropout=dropout)
     
+    def zero_init_output(self):
+        """Zero the final linear layers, so that the coefficient output is 0 and
+        the sd output is exp(0) = 1 (used by the anchored NeuVec)."""
+        for net in (self.model_coeff.rho1, self.model_sd.TG):
+            last = net[-1]
+            torch.nn.init.zeros_(last.weight)
+            torch.nn.init.zeros_(last.bias)
+
     def forward(self, locs_trans_batch):
         """
         Return kriging coefficient and conditional sd

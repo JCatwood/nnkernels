@@ -30,7 +30,7 @@ KERNEL_ORDER = [
 ]
 KERNEL_LABELS = {k: SCENARIO_LABELS[k] for k in KERNEL_ORDER}
 
-MODEL_ORDER = ["VGP", "VGP_SM", "NeuVec", "NeuVec_BL_Coef", "SPGP"]
+MODEL_ORDER = ["VGP", "VGP_SM", "NeuVec", "NeuVec_Anchor", "NeuVec_BL_Coef", "SPGP"]
 MODEL_LABELS = {m: METHOD_LABELS[m] for m in MODEL_ORDER}
 EXCLUDED_MODELS = {"VGP_Wilson2015Deep"}
 

@@ -19,7 +19,7 @@ from .. import io
 from ..labels import METHOD_LABELS
 
 
-METHOD_ORDER = ("VGP", "VGP_SM", "NeuVec", "NeuVec_BL_Coef", "SPGP", "VGP_Wilson2015Deep")
+METHOD_ORDER = ("VGP", "VGP_SM", "NeuVec", "NeuVec_Anchor", "NeuVec_BL_Coef", "SPGP", "VGP_Wilson2015Deep")
 METHOD_NAMES = {m: METHOD_LABELS[m] for m in METHOD_ORDER}
 DEFAULT_M_VALUES = (10, 30, 50, 70, 90)
 MT15_KERNEL = "MyMaternKernel"

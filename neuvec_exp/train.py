@@ -34,11 +34,18 @@ def train(model, loader, m: int, cfg: TrainConfig, device, scenario: str) -> Tra
     if scenario == "data":
         batch_size = min(batch_size, loader.offset_train[-1])
 
+    # Warm-up (anchored NeuVec): train only the base kernel and mean first.
+    warmup = cfg.warmup_iters if getattr(model, "base_kernel", None) is not None else 0
+    if warmup > 0:
+        model.set_networks_trainable(False)
+
     log = []
     stopped_early = False
     n_done = 0
     t_begin = t_last = time.perf_counter()
     for it in range(cfg.n_iter):
+        if warmup > 0 and it == warmup:
+            model.set_networks_trainable(True)
         X, y, target = loader.get_minibatch(size=batch_size, m=m)
         X, y, target = X.to(device), y.to(device), target.to(device)
 

@@ -1,6 +1,23 @@
 import torch
 import math
 
+def vecchia_factors(covmat):
+    """Kriging coefficients and conditional sd of the last point given the others.
+
+    Parameters:
+        covmat: of shape [B, m + 1, m + 1]; the last row/column is the target
+            (the diagonal includes any nugget).
+
+    Returns:
+        beta: of shape [B, m, 1], the kriging coefficients Sigma_cc^{-1} Sigma_ci
+        sd: of shape [B, 1, 1], the conditional standard deviation
+    """
+    L = torch.linalg.cholesky(covmat)
+    Lc = L[:, :-1, :-1]
+    beta = torch.linalg.solve_triangular(Lc.transpose(-1, -2), L[:, -1, :-1].unsqueeze(-1), upper=True)
+    return beta, L[:, -1:, -1:]
+
+
 class GPVecchia(torch.nn.Module):
     """
     The Vecchia approximation of a GP
@@ -30,6 +47,10 @@ class GPVecchia(torch.nn.Module):
         cond_mean = L[:, -1:, :-1] @ x[:, :-1, :] + mean[:, -1:, :] # B, 1, 1
         cond_sd = L[:, -1:, -1:] # B, 1, 1
         return cond_mean, cond_sd
+
+    def factors(self, locs_batch):
+        """Classical Vecchia factors (beta, sd) of the kernel; see :func:`vecchia_factors`."""
+        return vecchia_factors(self.kernel(locs_batch))
 
     def krig_coeff(self, locs_batch):
         covmat = self.kernel(locs_batch)

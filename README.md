@@ -34,6 +34,7 @@ Method names used on the command line and in result files, with their labels in 
 | CLI / results            | Paper     | Description |
 | :--                      | :--       | :-- |
 | `NeuVec`                | NeuVec    | proposed Neural Vecchia kernel |
+| `NeuVec_Anchor`         | NeuVec-AK | NeuVec anchored on a Matérn kernel: β = β⁰ + 𝒲^μ, σ = σ⁰·exp(𝒲^σ), networks start at 0 (use `--warmup-iters K` to train the kernel alone first) |
 | `NeuVec_BL_Coef`        | NeuVec-AB | NeuVec with a vanilla-MLP coefficient network (ablation) |
 | `VGP`                    | MT15      | Vecchia GP with a Matérn-1.5 kernel |
 | `VGP_SM`                 | SM        | Vecchia GP with a spectral-mixture kernel |
@@ -134,3 +135,15 @@ python -m neuvec_exp.analysis.tables results/runs --m 30          # mean ± SE t
 python -m neuvec_exp.analysis.seed_sensitivity results/seed_sensitivity.txt -o results/seed_sensitivity.md
 python -m neuvec_exp.analysis.timing results/timing.txt           # or a runs folder
 ```
+
+
+### Anchored NeuVec (pilot)
+
+`NeuVec_Anchor` adds the networks as corrections to a Matérn Vecchia GP. Check the setup with
+`python -m neuvec_exp.analysis.anchor_check` (at initialization it must reproduce `VGP`), then e.g.
+
+```bash
+METHODS="VGP NeuVec NeuVec_Anchor" ./sweeps/local.sh data --warmup-iters 500
+```
+
+`--warmup-iters K` (ignored by the other methods) trains the kernel and mean alone for the first K iterations.

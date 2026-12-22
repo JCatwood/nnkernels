@@ -4,6 +4,7 @@ METHOD_LABELS = {
     "VGP": "MT15",
     "VGP_SM": "SM",
     "NeuVec": "NeuVec",
+    "NeuVec_Anchor": "NeuVec-AK",
     "NeuVec_BL_Coef": "NeuVec-AB",
     "SPGP": "SPGP",
     "VGP_Wilson2015Deep": "DTSM",

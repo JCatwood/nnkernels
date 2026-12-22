@@ -6,6 +6,7 @@ results. Register new methods with :func:`register`.
 
 Method names (CLI / results)  ->  label in the paper
     NeuVec                  NeuVec    (proposed Neural Vecchia kernel)
+    NeuVec_Anchor           NeuVec-AK (NeuVec anchored on a Matern kernel)
     NeuVec_BL_Coef          NeuVec-AB (coefficient-network ablation)
     VGP                     MT15 (Vecchia GP, Matern kernel)
     VGP_SM                  SM   (spectral-mixture kernel)
@@ -89,6 +90,27 @@ def build_neuvec(opts: ModelOptions):
                 n_rho, n_phi, n_rho1, n_rho2, opts.dropout]
     model = NeuVec.NeuVec(MeanClass, CovClass, mean_init, cov_init, INPUT_TRANS_TYPE)
     return model, _specs(MeanClass, mean_init, CovClass, cov_init, input_trans_type=INPUT_TRANS_TYPE)
+
+
+@register("NeuVec_Anchor")
+def build_neuvec_anchor(opts: ModelOptions):
+    """NeuVec whose factors are a classical (Matern) Vecchia GP plus a learned correction.
+
+    beta = beta0 + W^mu, sigma = sigma0 * exp(W^sigma); the networks start at 0,
+    so training starts at the VGP model (same initial kernel as ``VGP``).
+    """
+    nfeatures = NeuVec.input_transformed_dim(opts.d, INPUT_TRANS_TYPE)
+    MeanClass, mean_init = _mean(opts)
+    CovClass = NeuVec.NNKernel
+    size = NET_SIZES[opts.net_size]
+    n_rho, n_phi, n_rho1, n_rho2 = 3, 3, 3, 3
+    cov_init = [nfeatures, size["dim_middle"], size["latent_dim"],
+                n_rho, n_phi, n_rho1, n_rho2, opts.dropout]
+    base_init = [0.5, [0.1] * opts.d, 1.5, 0.01]  # same initialization as VGP
+    model = NeuVec.NeuVec(MeanClass, CovClass, mean_init, cov_init, INPUT_TRANS_TYPE,
+                          BaseKernelClass=NeuVec.MyMaternKernel, base_kernel_init_parms=base_init)
+    return model, _specs(MeanClass, mean_init, CovClass, cov_init, input_trans_type=INPUT_TRANS_TYPE,
+                         BaseKernelClass="MyMaternKernel", base_kernel_init=base_init)
 
 
 @register("NeuVec_BL_Coef")

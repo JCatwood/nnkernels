@@ -35,6 +35,7 @@ from .utils import git_commit, select_device, set_seed
 TRAIN_FLAGS = {  # CLI flag -> TrainConfig field
     "n_iter": int, "batch_size": int, "n_test": int, "lr": float, "lr_min": float,
     "weight_decay": float, "dropout": float, "max_hours": float, "log_every": int,
+    "warmup_iters": int,
 }
 
 

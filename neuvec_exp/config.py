@@ -112,6 +112,7 @@ class TrainConfig:
     weight_decay: float = 1e-4
     dropout: float = 0.0
     max_hours: float = 8.0
+    warmup_iters: int = 0  # anchored NeuVec: iterations with the networks frozen (base kernel only)
     log_every: int = 1000
 
 
