@@ -107,24 +107,6 @@ python -m neuvec_exp.analysis.visualize_sst  # optional GHRSST heatmaps
 ```
 `DATASETS` takes any folder name under `data/` (Argo: 17 yearly replicates, GHRSST: 20). On the cluster use `EXPERIMENT=data DATASETS="..." sbatch sweeps/cluster.sbatch`.
 
-## Additional experiments (revision)
-Two scripts run the experiments needed for the revision (the Argo rerun, GHRSST, seed variability and the paired-test-point protocol). Both loop over methods, kernels/datasets and seeds, call `neuvec_exp.run` (and, for simulations, `neuvec_exp.true_kernel`), and skip runs whose result file already exists, so interrupted sweeps can be restarted.
-```
-# laptop, small scale (defaults: NeuVec and VGP_MT, one kernel, one seed); settings via environment variables
-./sweeps/local.sh sim --n-iter 501
-METHODS="NeuVec SPGP" DATASETS="Argo GHRSST" ./sweeps/local.sh data
-
-# Sabine cluster (slurm array job; seed = array task id + 123); run from this folder
-sbatch sweeps/cluster.sbatch                                         # sim, m=30, 10 seeds, 4 kernels x 5 methods
-EXPERIMENT=data DATASETS="Argo" sbatch --array=0-4 sweeps/cluster.sbatch
-EXPERIMENT=data DATASETS="GHRSST" sbatch --array=0-4 sweeps/cluster.sbatch
-M_VALUES="10 30 50 70 90" sbatch --array=0-2 sweeps/cluster.sbatch   # error bars of the m-sweep
-
-python -m neuvec_exp.analysis.seed_sensitivity results/runs -o results/seed_sensitivity.md
-python -m neuvec_exp.analysis.protocol_check results/runs
-```
-The options and environment variables are listed at the top of each script. In the simulation, the test points of a run are drawn with `--test-seed` (default: `--seed`), independently of training, so all methods and `neuvec_exp.true_kernel` are scored on identical points (compare runs made on the same device type). `protocol_check` lists runs stopped by the time limit (`RUN_ARGS="--max-hours 20"` raises it) and any scenario whose runs do not share a test seed; older records without a test seed should be rerun.
-
 ## Figures and tables
 ```
 python -m neuvec_exp.collect results/runs -o results/results.txt

@@ -6,13 +6,16 @@ library(knitr)
 library(kableExtra)
 library(ggplot2)
 
-model_order <- c("VGP_MT", "VGP_SM", "VGP_DTSM", "NeuVec", "VGP_true")
+model_order <- c("VGP_MT", "VGP_SM", "VGP_DTSM", "NeuVec", "NeuVec_AK", "NeuVec_AB", "SPGP", "VGP_true")
 kernel_sim_include <- c("MT15", "RangeNS", "Periodic", "DTMT15")
 model_labels <- c(
   VGP_MT = "MT15",
   VGP_SM = "SM",
   VGP_DTSM = "DTSM",
   NeuVec = "NeuVec",
+  NeuVec_AK = "NeuVec-AK",
+  NeuVec_AB = "NeuVec-AB",
+  SPGP = "SPGP",
   VGP_true = "True"
 )
 kernel_sim_labels <- c(
@@ -21,22 +24,38 @@ kernel_sim_labels <- c(
   Periodic = "Periodic",
   DTMT15 = "DTMT15"
 )
-# Usage (from the repository root): Rscript R/process_sim_rslt.R [results file] [plot dir]
-# The results file holds one JSON record per line (see `python -m neuvec_exp.collect`).
+# Usage:  Rscript process_sim_rslt.R [results] [plot dir]
+# Works from any directory (typically run from R/). By default it reads every JSON file in
+# <repo>/results/runs/ (one record per file, written by `python -m neuvec_exp.run`) and writes
+# the plots to <repo>/results/plots/. `results` may also be another folder of JSON files or a
+# text file with one JSON record per line (see `python -m neuvec_exp.collect`).
 args <- commandArgs(trailingOnly = TRUE)
-file_path <- if (length(args) >= 1) args[1] else "results/results.txt"
-plot_dir <- if (length(args) >= 2) args[2] else "results/plots"
+script_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
+script_dir <- if (length(script_arg) > 0) {
+  dirname(normalizePath(sub("^--file=", "", script_arg[1])))
+} else if (basename(getwd()) == "R") {  # interactive session started in R/
+  getwd()
+} else {
+  file.path(getwd(), "R")
+}
+repo_root <- normalizePath(file.path(script_dir, ".."), mustWork = FALSE)
+input_path <- if (length(args) >= 1) args[1] else file.path(repo_root, "results", "runs")
+plot_dir <- if (length(args) >= 2) args[2] else file.path(repo_root, "results", "plots")
 dir.create(plot_dir, showWarnings = FALSE, recursive = TRUE)
-lines <- readLines(file_path)
-lines <- lines[nzchar(lines)]
-json_list <- lapply(lines, function(x) {
-  obj <- fromJSON(x, simplifyVector = TRUE)
-  
-  # Remove model_specs if it exists
-  obj$model_specs <- NULL
-  
-  return(obj)
-})
+
+# Keep the scalar fields only (drop `model_specs`, the `run` provenance section, ...)
+clean_record <- function(obj) {
+  obj[vapply(obj, function(v) is.atomic(v) && length(v) == 1, logical(1))]
+}
+if (dir.exists(input_path)) {
+  files <- sort(list.files(input_path, pattern = "\\.json$", full.names = TRUE))
+  if (length(files) == 0) stop("No .json files found in ", input_path)
+  json_list <- lapply(files, function(f) clean_record(fromJSON(f, simplifyVector = TRUE)))
+} else {
+  lines <- readLines(input_path)
+  lines <- lines[nzchar(lines)]
+  json_list <- lapply(lines, function(x) clean_record(fromJSON(x, simplifyVector = TRUE)))
+}
 # Convert each to data frame
 df_list <- lapply(json_list, function(x) {
   as.data.frame(x, stringsAsFactors = FALSE)
@@ -44,10 +63,12 @@ df_list <- lapply(json_list, function(x) {
 # Bind rows, filling missing columns with NA
 df_all <- bind_rows(df_list) %>%
   mutate(model = factor(model, levels = model_order)) %>%
-  mutate(model_label = model_labels[as.character(model)])
+  mutate(model_label = unname(model_labels[as.character(model)]))
 
 # simulation table -----------------------------
+# One row per (kernel, model, m): the lowest seed (the headline run, seed 123) is kept
 cleaned_sim_rslt = df_all %>% filter(data_type == "simulation") %>% 
+  arrange(seed) %>%
   distinct(kernel_sim, model, m, .keep_all = TRUE)
 ## table at m = 30 -----------------------------
 df = cleaned_sim_rslt %>% filter(m == 30) %>% 
@@ -107,7 +128,9 @@ latex_table <- df_table %>%
 cat(latex_table)
 
 # simulation figure -----------------------------
+# One row per (kernel, model, m): the lowest seed (the headline run, seed 123) is kept
 cleaned_sim_rslt = df_all %>% filter(data_type == "simulation") %>% 
+  arrange(seed) %>%
   distinct(kernel_sim, model, m, .keep_all = TRUE)
 comparison_models <- c("MT15", "SM", "DTSM", "NeuVec")
 df = cleaned_sim_rslt %>% filter(kernel_sim %in% kernel_sim_include) %>% 
